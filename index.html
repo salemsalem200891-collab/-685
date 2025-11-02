@@ -1,0 +1,303 @@
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.28.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/"
+  }
+}
+</script>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🌸 موقع دينا للتبرعات</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+      body {
+        font-family: "Cairo", sans-serif;
+        /* Updated background gradient as per project description */
+        background: linear-gradient(135deg, #ffe6f2, #fff); 
+        color: #333;
+        margin: 0;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar { width: 8px; }
+      ::-webkit-scrollbar-track { background: #fdfbff; }
+      ::-webkit-scrollbar-thumb { background-color: #ff80b3; border-radius: 10px; border: 2px solid #fdfbff; }
+      ::-webkit-scrollbar-thumb:hover { background-color: #ff4d94; }
+
+      /* Modal Animation */
+      .modal-enter { opacity: 0; transform: scale(0.9); }
+      .modal-enter-active { opacity: 1; transform: scale(1); transition: opacity 300ms, transform 300ms; }
+      .modal-exit { opacity: 1; transform: scale(1); }
+      .modal-exit-active { opacity: 0; transform: scale(0.9); transition: opacity 300ms, transform 300ms; }
+
+      /* Salou Chatbox Styles and Animations */
+      #salou-chatbox {
+        /* Base styles from prompt, adjusted for animation */
+        position: fixed;
+        bottom: 90px;
+        right: 25px; /* Changed from left to right */
+        width: 350px;
+        height: 500px;
+        background: rgba(0, 0, 0, 0.6); /* Darker glassmorphism */
+        backdrop-filter: blur(15px); /* Increased blur */
+        border: 1px solid rgba(255, 255, 255, 0.1); /* Lighter border */
+        border-radius: 20px;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); /* Darker, more pronounced shadow */
+        overflow: hidden;
+        flex-direction: column; /* Ensure it uses flex for inner content */
+        color: #eee; /* Lighter text for dark theme */
+        
+        /* Initial state for animation (hidden) */
+        opacity: 0;
+        transform: translateY(20px);
+        display: none; /* Hidden by default until React sets is-visible */
+        pointer-events: none; /* Prevent interaction when hidden */
+        
+        /* Smooth transition for opacity and transform */
+        transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+      }
+
+      #salou-chatbox.is-visible {
+        /* Final state for animation (visible) */
+        display: flex; /* Make it visible and apply flex layout */
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto; /* Allow interaction when visible */
+      }
+
+      /* Salou Input Placeholder Styling */
+      .salou-input::placeholder {
+        color: rgba(255, 255, 255, 0.5);
+      }
+
+      /* Salou Icon Base Styles (hover handled in JS via inline styles for more control) */
+      .salou-icon {
+        /* Additional properties from styles.salouIcon in index.tsx will be applied dynamically */
+        transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; 
+      }
+
+      /* Salou Avatar Animations */
+      .salou-avatar .salou-outer-circle {
+        transition: all 0.2s ease-in-out; /* Smooth transition for status changes */
+        transform-origin: 50% 50%;
+      }
+      .salou-avatar .salou-eye {
+          transition: all 0.3s ease-in-out;
+      }
+      .salou-avatar .salou-mouth {
+          transition: all 0.3s ease-in-out;
+      }
+      .salou-avatar .salou-antenna-tip {
+          transition: all 0.3s ease-in-out;
+      }
+
+      .salou-avatar.idle .salou-outer-circle {
+        animation: pulse-glow 2s infinite alternate; /* Gentle pulse for waiting */
+      }
+      .salou-avatar.idle .salou-eye {
+          transform: translateY(0);
+      }
+      .salou-avatar.idle .salou-mouth {
+          d: path('M 45 60 Q 50 65 55 60'); /* Default smile */
+      }
+      .salou-avatar.idle .salou-antenna-tip {
+        box-shadow: none;
+      }
+
+      .salou-avatar.listening .salou-outer-circle {
+        animation: pulse-glow 1.5s infinite alternate; /* Pulsing glow when listening */
+        background: linear-gradient(135deg, #ffcce0, #ffaad5); /* Lighter glow */
+      }
+      .salou-avatar.listening .salou-eye {
+          animation: blink 4s infinite; /* Gentle blink */
+      }
+      .salou-avatar.listening .salou-mouth {
+          d: path('M 45 60 Q 50 62 55 60'); /* Slightly open mouth */
+      }
+      .salou-avatar.listening .salou-antenna-tip {
+          animation: antenna-glow 1.5s infinite alternate; /* Light glow */
+      }
+
+
+      .salou-avatar.speaking .salou-outer-circle {
+        animation: speaking-pulse 0.8s infinite alternate; /* More active pulse when speaking */
+        background: linear-gradient(135deg, #ffaad5, #ff80b3); /* Brighter glow */
+      }
+      .salou-avatar.speaking .salou-eye {
+          animation: blink 2s infinite; /* More frequent blink */
+      }
+      .salou-avatar.speaking .salou-mouth {
+          animation: speaking-mouth 0.8s infinite alternate; /* Mouth animation */
+      }
+      .salou-avatar.speaking .salou-antenna-tip {
+          animation: antenna-glow 0.8s infinite alternate; /* More active glow */
+      }
+
+      .salou-avatar.error .salou-outer-circle {
+        background: linear-gradient(45deg, #ff4d4d, #ff8080) !important; /* Reddish gradient for error */
+        box-shadow: 0 0 15px 5px rgba(255, 0, 0, 0.5);
+        animation: none; /* Stop other animations */
+      }
+      .salou-avatar.error .salou-eye {
+          transform: translateY(2px); /* Slightly droop eyes */
+      }
+      .salou-avatar.error .salou-mouth {
+          d: path('M 45 62 Q 50 58 55 62'); /* Frown */
+      }
+      .salou-avatar.error .salou-antenna-tip {
+          background-color: #ff4d4d; /* Red color */
+      }
+
+      .salou-avatar.connecting .salou-outer-circle {
+        animation: connecting-pulse 2s infinite alternate;
+        background: linear-gradient(135deg, #ffcce0, #ffaad5); /* Softer gradient */
+        box-shadow: 0 0 10px 3px rgba(255, 120, 150, 0.4); /* Softer glow */
+      }
+      .salou-avatar.connecting .salou-eye {
+          animation: none; /* No blink */
+      }
+      .salou-avatar.connecting .salou-mouth {
+          d: path('M 45 60 Q 50 65 55 60'); /* Default smile */
+      }
+      .salou-avatar.connecting .salou-antenna-tip {
+          animation: antenna-blink 1s infinite step-end; /* Blinking lights */
+      }
+
+      .salou-avatar.thinking .salou-outer-circle {
+        animation: thinking-pulse 1.5s infinite alternate;
+        background: linear-gradient(135deg, #ffd1dc, #ffcce0);
+      }
+      .salou-avatar.thinking .salou-eye {
+          animation: thinking-eyes 1.5s infinite alternate; /* Look around */
+      }
+      .salou-avatar.thinking .salou-mouth {
+          d: path('M 45 60 Q 50 60 55 60'); /* Flat mouth */
+      }
+      .salou-avatar.thinking .salou-antenna-tip {
+          animation: antenna-glow 1s infinite alternate;
+      }
+
+
+      /* Keyframe Animations */
+      @keyframes pulse-glow {
+        0% { transform: scale(1); opacity: 0.7; }
+        100% { transform: scale(1.05); opacity: 1; }
+      }
+      @keyframes speaking-pulse {
+        0% { transform: scale(1); opacity: 0.8; }
+        50% { transform: scale(1.08); opacity: 1; }
+        100% { transform: scale(1); opacity: 0.8; }
+      }
+      @keyframes connecting-pulse {
+        0% { transform: scale(1); opacity: 0.8; }
+        100% { transform: scale(1.03); opacity: 0.95; }
+      }
+      @keyframes thinking-pulse {
+        0% { transform: scale(1); opacity: 0.8; }
+        100% { transform: scale(1.02); opacity: 0.95; }
+      }
+
+      @keyframes blink {
+        0%, 100% { transform: scaleY(1); }
+        50% { transform: scaleY(0.1); }
+      }
+
+      @keyframes speaking-mouth {
+        0% { d: path('M 45 60 Q 50 62 55 60'); }
+        50% { d: path('M 45 60 Q 50 65 55 60'); }
+        100% { d: path('M 45 60 Q 50 62 55 60'); }
+      }
+
+      @keyframes antenna-glow {
+        0% { box-shadow: 0 0 3px 1px rgba(255, 255, 255, 0.5); }
+        100% { box-shadow: 0 0 8px 3px rgba(255, 255, 255, 0.8); }
+      }
+      @keyframes antenna-blink {
+          0%, 49% { opacity: 1; }
+          50%, 100% { opacity: 0; }
+      }
+
+      @keyframes thinking-eyes {
+        0%, 100% { transform: translateX(0); }
+        33% { transform: translateX(-2px); }
+        66% { transform: translateX(2px); }
+      }
+
+      /* Typing indicator dots */
+      .typing-indicator span {
+        display: inline-block;
+        animation: typing-dots 1s infinite;
+        opacity: 0;
+      }
+
+      .typing-indicator span:nth-child(1) { animation-delay: 0s; }
+      .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+      .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+      @keyframes typing-dots {
+        0%, 100% { opacity: 0; }
+        50% { opacity: 1; }
+      }
+
+      /* No longer needed as content moved to React
+      .main-content-container {
+        padding: 20px;
+        max-width: 1200px;
+        margin: 20px auto;
+        text-align: right; 
+      }
+
+      .sections-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 25px;
+        justify-content: center; 
+      }
+
+      .card {
+        background: white;
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow: 0 4px 10px rgba(255, 150, 180, 0.25);
+        transition: all 0.3s ease; 
+        text-align: center;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        min-height: 150px;
+        color: #333; 
+      }
+
+      .card:hover {
+        transform: scale(1.05); 
+        background: #fff0f6; 
+        box-shadow: 0 6px 15px rgba(255, 150, 180, 0.4); 
+      }
+
+      .card-title {
+        font-size: 1.5rem;
+        color: #333;
+        margin: 0;
+      }
+      */
+
+    </style>
+    <script type="module" src="index.tsx"></script>
+  </head>
+  <body>
+    <!-- The entire application content will now be rendered by React into this root div -->
+    <div id="salou-root" dir="rtl"></div>
+  </body>
+</html>
